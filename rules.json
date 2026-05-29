@@ -1,0 +1,14 @@
+[
+    "Verify if the insurance policy is active and covers the period of hospitalization.",
+    "Verify patient details match the policy records.",
+    "Check if the specific ailment or procedure is covered under the policy terms and does not fall under exclusions (e.g., waiting periods, cosmetic procedures).",
+    "Ensure the diagnosis and proposed treatment plan are medically necessary and clinically justified.",
+    "Check if the proposed procedure matches the diagnosis based on standard medical guidelines.",
+    "Confirm that the estimated cost falls within the package limits and customary charges for the specified procedure.",
+    "Verify that the Pre-Authorization Request Form (RAL) is fully completed and signed.",
+    "Ensure all necessary supporting documents are attached (e.g., Consultation Note, Admission Note, Lab Reports, USG/Scan Reports).",
+    "Check if the hospital is part of the insurer's approved network (In-Network check).",
+    "Verify if any prior medical history contradicts the current claim or falls under pre-existing conditions exclusions.",
+    "For emergency admissions, confirm if the case meets the criteria for emergency medical condition.",
+    "Verify that there is no evidence of fraud or inconsistency in the provided documents and medical records."
+]

@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y-6 animate-slideUp">
+
+    <!-- ── Header ──────────────────────────────────────── -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-6 h-6 text-indigo-400"></i>
+                TPA Review Dashboard
+            </h1>
+            <p class="text-xs text-gray-500 mt-1">AI-assisted claim review • Fraud detection • Approval workflow</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button onclick="openRulesModal()" class="btn-secondary py-1.5 px-3 text-xs">
+                <i data-lucide="settings" class="w-3.5 h-3.5"></i> Configure AI Rules
+            </button>
+            <div class="text-xs text-gray-500">
+                <span class="font-bold text-indigo-400">{{ cases|length }}</span> claims in queue
+            </div>
+        </div>
+    </div>
+
+    <!-- ── AI Summary Metrics ──────────────────────────── -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="metric-card accent-indigo">
+            <div class="metric-value text-indigo-400" id="metricTotal">{{ cases|length }}</div>
+            <div class="metric-label">Total Claims</div>
+        </div>
+        <div class="metric-card accent-emerald">
+            <div class="metric-value text-emerald-400" id="metricApproved">{{ cases|selectattr('status','equalto','Approved')|list|length }}</div>
+            <div class="metric-label">Approved</div>
+        </div>
+        <div class="metric-card accent-rose">
+            <div class="metric-value text-rose-400" id="metricRejected">{{ cases|selectattr('status','equalto','Rejected')|list|length }}</div>
+            <div class="metric-label">Rejected</div>
+        </div>
+        <div class="metric-card accent-amber">
+            <div class="metric-value text-amber-400" id="metricPending">{{ cases|selectattr('status','equalto','Submitted to TPA')|list|length }}</div>
+            <div class="metric-label">Pending Review</div>
+        </div>
+        <div class="metric-card accent-indigo">
+            <div class="metric-value text-indigo-300" id="metricEscalated">{{ cases|selectattr('status','equalto','Escalated')|list|length }}</div>
+            <div class="metric-label">Escalated</div>
+        </div>
+    </div>
+
+    <!-- ── Claims Queue ────────────────────────────────── -->
+    <div class="glass-panel rounded-xl overflow-hidden" style="border-top: 2px solid rgba(129,140,248,0.3);">
+        <div class="px-5 py-4 border-b border-gray-800/60 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-indigo-300 flex items-center gap-2">
+                <i data-lucide="inbox" class="w-4 h-4"></i> Incoming Claims Queue
+            </h2>
+            <select id="statusFilter" class="form-input py-1 text-xs w-40" onchange="filterByStatus()">
+                <option value="">All Statuses</option>
+                <option value="Submitted to TPA">Pending Review</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Escalated">Escalated</option>
+            </select>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="data-table" id="tpaTable">
+                <thead>
+                    <tr>
+                        <th>Case</th>
+                        <th>Patient</th>
+                        <th>Procedure</th>
+                        <th>Amount</th>
+                        <th>Insurance</th>
+                        <th>AI Risk</th>
+                        <th>Fraud</th>
+                        <th>Status</th>
+                        <th>Review</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cases %}
+                    <tr class="tpa-row" data-status="{{ c.status }}">
+                        <td class="font-mono text-xs text-indigo-400">{{ c.id }}</td>
+                        <td>
+                            <div class="font-semibold text-white text-sm">{{ c.patient_name }}</div>
+                            <div class="text-[10px] text-gray-500">{{ c.age }}y / {{ c.gender }} • {{ c.hospital or '—' }}</div>
+                        </td>
+                        <td class="text-xs">
+                            <div class="text-gray-300">{{ c.procedure_name or '—' }}</div>
+                            <div class="text-[10px] text-gray-500">{{ c.diagnosis or '' }}</div>
+                        </td>
+                        <td class="font-mono text-sm font-bold text-white">₹{{ "{:,}".format(c.estimated_cost) }}</td>
+                        <td class="text-xs">
+                            <div class="text-gray-300">{{ c.insurance_provider }}</div>
+                            <div class="font-mono text-[10px] text-gray-500">{{ c.policy_number }}</div>
+                        </td>
+                        <td>
+                            {% set risk_color = 'text-emerald-400' if c.ai_score >= 80 else ('text-amber-400' if c.ai_score >= 55 else 'text-rose-400') %}
+                            <span class="font-bold {{ risk_color }}">{{ c.ai_score }}%</span>
+                        </td>
+                        <td>
+                            {% set fraud_pct = (c.fraud_risk * 100)|round|int %}
+                            {% set fraud_color = 'text-emerald-400' if fraud_pct < 15 else ('text-amber-400' if fraud_pct < 30 else 'text-rose-400') %}
+                            <span class="font-bold text-xs {{ fraud_color }}">{{ fraud_pct }}%</span>
+                        </td>
+                        <td>
+                            {% set status_map = {
+                                'Submitted to TPA': 'badge-submitted',
+                                'Approved': 'badge-approved',
+                                'Rejected': 'badge-rejected',
+                                'Escalated': 'badge-escalated'
+                            } %}
+                            <span class="badge {{ status_map.get(c.status, 'badge-pending') }}">{{ c.status }}</span>
+                        </td>
+                        <td>
+                            <button onclick="openReviewPanel('{{ c.id }}')" class="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-300 transition" title="Review">
+                                <i data-lucide="file-search" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    </div>
+</div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+<!--  REVIEW PANEL MODAL                                  -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="reviewModal" class="modal-overlay hidden">
+    <div class="modal-content animate-slideUp" style="max-width:850px; max-height:90vh;">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-5 h-5 text-indigo-400"></i>
+                Claim Review — <span id="reviewCaseId" class="text-indigo-400"></span>
+            </h2>
+            <button onclick="closeModal('reviewModal')" class="text-gray-500 hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div id="reviewContent" class="space-y-4 overflow-y-auto" style="max-height:70vh;">
+            <p class="text-gray-500 text-sm">Loading AI analysis...</p>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!--  RULES CONFIGURATION MODAL                           -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="rulesModal" class="modal-overlay hidden">
+    <div class="modal-content animate-slideUp" style="max-width:600px;">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="settings" class="w-5 h-5 text-indigo-400"></i>
+                Configure AI Auditor Rules
+            </h2>
+            <button onclick="closeModal('rulesModal')" class="text-gray-500 hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div class="space-y-4">
+            <p class="text-xs text-gray-400">Define the exact rules the Llama 3.3 70B Medical Auditor should use when analyzing claims.</p>
+            <textarea id="rulesEditor" class="form-input" style="height:200px;" placeholder="One rule per line..."></textarea>
+            <div class="flex justify-end gap-2 mt-4">
+                <button onclick="closeModal('rulesModal')" class="btn-secondary">Cancel</button>
+                <button onclick="saveRules()" class="btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Save Rules</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function openRulesModal() {
+    document.getElementById('rulesModal').classList.remove('hidden');
+    document.getElementById('rulesEditor').value = "Loading rules...";
+    const res = await fetch('/api/rules');
+    const rules = await res.json();
+    document.getElementById('rulesEditor').value = rules.join('\n');
+}
+
+async function saveRules() {
+    const text = document.getElementById('rulesEditor').value;
+    const rules = text.split('\n').filter(r => r.trim().length > 0);
+    await fetch('/api/rules', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({rules})
+    });
+    closeModal('rulesModal');
+    alert('AI Auditor Rules updated successfully!');
+}
+
+function filterByStatus() {
+    const val = document.getElementById('statusFilter').value;
+    document.querySelectorAll('.tpa-row').forEach(r => {
+        r.style.display = (!val || r.dataset.status === val) ? '' : 'none';
+    });
+}
+
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+async function openReviewPanel(caseId) {
+    document.getElementById('reviewCaseId').textContent = caseId;
+    document.getElementById('reviewContent').innerHTML = '<p class="text-gray-500 text-sm animate-pulse">Running AI analysis...</p>';
+    document.getElementById('reviewModal').classList.remove('hidden');
+
+    const res = await fetch(`/api/case/${caseId}`);
+    const c = await res.json();
+    if (c.error) {
+        document.getElementById('reviewContent').innerHTML = `<p class="text-rose-400">${c.error}</p>`;
+        return;
+    }
+
+    const a = c.assessment || {};
+    const docs = c.documents || [];
+    const isDecided = ['Approved', 'Rejected'].includes(c.status);
+
+    document.getElementById('reviewContent').innerHTML = `
+        <!-- ── 1. Claim Summary ──────────────────── -->
+        <div class="glass-card p-4" style="border-top: 2px solid rgba(129,140,248,0.4);">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase mb-3">① Claim Summary</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div><span class="text-gray-500">Patient</span><div class="font-bold text-white">${c.patient_name}</div></div>
+                <div><span class="text-gray-500">Age/Gender</span><div class="text-gray-300">${c.age} / ${c.gender}</div></div>
+                <div><span class="text-gray-500">Hospital</span><div class="text-gray-300">${c.hospital||'—'}</div></div>
+                <div><span class="text-gray-500">Admission</span><div class="text-gray-300">${c.admission_type}</div></div>
+                <div><span class="text-gray-500">Insurance</span><div class="text-gray-300">${c.insurance_provider}</div></div>
+                <div><span class="text-gray-500">Policy</span><div class="font-mono text-gray-300">${c.policy_number}</div></div>
+                <div><span class="text-gray-500">Procedure</span><div class="text-white font-semibold">${c.procedure_name||'—'}</div></div>
+                <div><span class="text-gray-500">Claimed</span><div class="font-bold text-white">₹${(c.estimated_cost||0).toLocaleString()}</div></div>
+            </div>
+        </div>
+
+        <!-- ── 2. AI Risk Metrics ────────────────── -->
+        <div class="glass-card p-4" style="border-top: 2px solid rgba(129,140,248,0.4);">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase mb-3">② AI Risk Analysis</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div class="metric-card text-center">
+                    <div class="metric-value text-lg ${a.score >= 80 ? 'text-emerald-400' : a.score >= 55 ? 'text-amber-400' : 'text-rose-400'}">${a.score||0}%</div>
+                    <div class="metric-label">Approval Confidence</div>
+                </div>
+                <div class="metric-card text-center">
+                    <div class="metric-value text-lg ${(c.fraud_risk*100) < 15 ? 'text-emerald-400' : (c.fraud_risk*100) < 30 ? 'text-amber-400' : 'text-rose-400'}">${Math.round(c.fraud_risk*100)}%</div>
+                    <div class="metric-label">Fraud Risk</div>
+                </div>
+                <div class="metric-card text-center">
+                    <div class="metric-value text-lg text-indigo-400">${Math.round(docs.length/8*100)}%</div>
+                    <div class="metric-label">Completeness</div>
+                </div>
+                <div class="metric-card text-center">
+                    <div class="metric-value text-lg text-teal-400">${Math.round(c.policy_match*100)}%</div>
+                    <div class="metric-label">Policy Match</div>
+                </div>
+                <div class="metric-card text-center">
+                    <div class="metric-value text-lg text-cyan-400">${Math.round(c.medical_consistency*100)}%</div>
+                    <div class="metric-label">Medical Consistency</div>
+                </div>
+            </div>
+            <div class="mt-3 text-[10px] text-gray-500">Model: <span class="text-indigo-300 font-semibold">${a.model_used||'—'}</span> • Risk Level: <span class="font-bold ${a.risk_level==='Low'?'text-emerald-400':a.risk_level==='Medium'?'text-amber-400':'text-rose-400'}">${a.risk_level||'—'}</span></div>
+        </div>
+
+        <!-- ── 3. Diagnosis & Evidence ───────────── -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="glass-card p-3">
+                <div class="text-[10px] font-bold text-indigo-400 uppercase mb-2">③ Extracted Diagnosis</div>
+                <div class="text-sm font-semibold text-white mb-1">${c.diagnosis||'Not extracted'}</div>
+                <div class="text-xs text-gray-400">Procedure: ${c.procedure_name||'—'}</div>
+                <div class="text-xs text-gray-400 mt-1">Package Limit: ₹${(a.package_limit||0).toLocaleString()}</div>
+            </div>
+        <!-- ── 4. Uploaded Evidence ───────────── -->
+            <div class="glass-card p-3">
+                <div class="text-[10px] font-bold text-indigo-400 uppercase mb-2">④ Uploaded Evidence (${docs.length})</div>
+                <div class="space-y-1 max-h-32 overflow-y-auto">
+                    ${docs.map(d => `
+                        <div class="flex justify-between text-xs py-0.5">
+                            <span class="text-gray-300">${d.type}</span>
+                            <span class="font-mono ${d.confidence>=0.9?'text-emerald-400':'text-amber-400'}">${(d.confidence*100).toFixed(0)}%</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+
+        <!-- ── AI EXTRACTION LOGS ────────────────── -->
+        <div class="glass-card p-3 bg-gray-900/60 border border-gray-700">
+            <div class="flex items-center justify-between cursor-pointer" onclick="document.getElementById('aiLogsView').classList.toggle('hidden')">
+                <div class="text-[10px] font-bold text-indigo-400 uppercase flex items-center gap-2">
+                    <i data-lucide="file-json" class="w-4 h-4"></i> View Detailed AI Extraction Logs
+                </div>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-500"></i>
+            </div>
+            <div id="aiLogsView" class="hidden mt-3">
+                <p class="text-xs text-gray-500 mb-2">This is the raw data extracted by Llama 3.3 70B from the uploaded documents. The AI Auditor based its final score on this data.</p>
+                <pre class="text-[10px] font-mono text-teal-300 bg-gray-950 p-3 rounded-lg overflow-x-auto border border-gray-800">${JSON.stringify(c.extracted_data || {}, null, 2)}</pre>
+            </div>
+        </div>
+
+        <!-- ── 5. Billing Analysis ───────────────── -->
+        <div class="glass-card p-3">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase mb-2">⑤ Billing Analysis</div>
+            <div class="grid grid-cols-3 gap-3 text-xs">
+                <div><span class="text-gray-500">Claimed Amount</span><div class="font-bold text-white">₹${(c.estimated_cost||0).toLocaleString()}</div></div>
+                <div><span class="text-gray-500">Package Limit</span><div class="font-bold text-gray-300">₹${(a.package_limit||0).toLocaleString()}</div></div>
+                <div><span class="text-gray-500">Variance</span>
+                    ${c.estimated_cost > (a.package_limit||0) ?
+                        `<div class="font-bold text-rose-400">+₹${(c.estimated_cost - (a.package_limit||0)).toLocaleString()} over limit</div>` :
+                        `<div class="font-bold text-emerald-400">Within limit</div>`}
+                </div>
+            </div>
+        </div>
+
+        <!-- ── 6. AI Recommendation ──────────────── -->
+        <div class="glass-card p-4 ${a.recommendation==='Approved'?'accent-emerald':a.recommendation==='High Risk — Likely Rejection'?'accent-rose':'accent-amber'}">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase mb-2">⑥ AI Recommendation</div>
+            <div class="text-sm font-bold ${a.recommendation==='Approved'?'text-emerald-400':a.recommendation==='High Risk — Likely Rejection'?'text-rose-400':'text-amber-400'}">${a.recommendation||'—'}</div>
+            <p class="text-xs text-gray-400 mt-1">${a.summary||''}</p>
+            ${a.flagged_issues && a.flagged_issues.length > 0 ? `
+            <div class="mt-3 space-y-1">
+                ${a.flagged_issues.map(f => `<div class="text-xs text-rose-300 flex gap-1"><span>⚠</span>${f}</div>`).join('')}
+            </div>` : ''}
+        </div>
+
+        <!-- ── 7. Decision Controls ──────────────── -->
+        ${!isDecided ? `
+        <div class="glass-card p-4" style="border-top: 2px solid rgba(129,140,248,0.4);">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase mb-3">⑦ Final Decision</div>
+            <div class="space-y-3">
+                <div>
+                    <label class="form-label">Reviewer Notes</label>
+                    <textarea id="tpaNotes" class="form-input" placeholder="Add review notes..."></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="form-label">Approved Amount (₹)</label>
+                        <input type="number" id="approvedAmount" class="form-input" value="${c.estimated_cost||0}">
+                    </div>
+                    <div>
+                        <label class="form-label">Rejection Reason</label>
+                        <select id="rejectionReason" class="form-input">
+                            <option value="Policy mismatch">Policy mismatch</option>
+                            <option value="Missing documents">Missing documents</option>
+                            <option value="Unsupported treatment">Unsupported treatment</option>
+                            <option value="Fraud suspicion">Fraud suspicion</option>
+                            <option value="Cost exceeds limit">Cost exceeds limit</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 justify-end">
+                    <button onclick="tpaDecide('${c.id}','request_docs')" class="btn-secondary text-xs">📋 Request Docs</button>
+                    <button onclick="tpaDecide('${c.id}','escalate')" class="btn-secondary text-xs">⬆ Escalate</button>
+                    <button onclick="tpaDecide('${c.id}','reject')" class="btn-reject text-xs">✗ Reject</button>
+                    <button onclick="tpaDecide('${c.id}','approve')" class="btn-approve text-xs">✓ Approve</button>
+                </div>
+            </div>
+        </div>` : `
+        <div class="glass-card p-4 text-center ${c.status==='Approved'?'accent-emerald':'accent-rose'}">
+            <div class="text-sm font-bold ${c.status==='Approved'?'text-emerald-400':'text-rose-400'}">${c.status}</div>
+            ${c.tpa_notes ? `<p class="text-xs text-gray-400 mt-1">Notes: ${c.tpa_notes}</p>` : ''}
+        </div>`}
+    `;
+    lucide.createIcons();
+}
+
+async function tpaDecide(caseId, decision) {
+    const notes = document.getElementById('tpaNotes')?.value || '';
+    const approved_amount = document.getElementById('approvedAmount')?.value || 0;
+    const reason = document.getElementById('rejectionReason')?.value || '';
+
+    const confirmMsg = {
+        'approve': 'Approve this claim?',
+        'reject': 'Reject this claim?',
+        'escalate': 'Escalate this claim for senior review?',
+        'request_docs': 'Request additional documents from hospital?',
+    };
+    if (!confirm(confirmMsg[decision] || 'Confirm?')) return;
+
+    const res = await fetch(`/tpa/case/${caseId}/decide`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ decision, notes, approved_amount: parseInt(approved_amount), reason })
+    });
+    const data = await res.json();
+    if (data.success) {
+        closeModal('reviewModal');
+        location.reload();
+    }
+}
+</script>
+
+<script>lucide.createIcons();</script>
+{% endblock %}

@@ -1,0 +1,291 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y-6 animate-slideUp">
+
+    <!-- ── Header ──────────────────────────────────────── -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-extrabold text-white flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-6 h-6 text-amber-400"></i>
+                Admin Dashboard
+            </h1>
+            <p class="text-xs text-gray-500 mt-1">System analytics • Audit logs • Operational monitoring</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="refreshMetrics()" class="btn-secondary text-xs">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 inline"></i> Refresh
+            </button>
+            <button onclick="exportReport()" class="btn-primary text-xs">
+                <i data-lucide="download" class="w-3.5 h-3.5 inline"></i> Export Report
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Top Metrics Row ─────────────────────────────── -->
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" id="metricsGrid">
+        <div class="metric-card accent-amber">
+            <div class="metric-value text-amber-400" id="m_total">—</div>
+            <div class="metric-label">Total Claims</div>
+        </div>
+        <div class="metric-card accent-emerald">
+            <div class="metric-value text-emerald-400" id="m_approved">—</div>
+            <div class="metric-label">Approved</div>
+        </div>
+        <div class="metric-card accent-rose">
+            <div class="metric-value text-rose-400" id="m_rejected">—</div>
+            <div class="metric-label">Rejected</div>
+        </div>
+        <div class="metric-card accent-indigo">
+            <div class="metric-value text-indigo-400" id="m_pending">—</div>
+            <div class="metric-label">Pending TPA</div>
+        </div>
+        <div class="metric-card accent-amber">
+            <div class="metric-value text-amber-300" id="m_upload">—</div>
+            <div class="metric-label">Pending Upload</div>
+        </div>
+        <div class="metric-card accent-amber">
+            <div class="metric-value text-amber-400" id="m_escalated">—</div>
+            <div class="metric-label">Escalated</div>
+        </div>
+    </div>
+
+    <!-- ── Analytics Widgets Row ────────────────────────── -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+        <!-- Approval Rate -->
+        <div class="glass-card" style="border-top: 2px solid rgba(245,158,11,0.4);">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-[10px] font-bold text-amber-400 uppercase">Approval Rate</div>
+                <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <div class="text-3xl font-extrabold text-white" id="w_approval_rate">—%</div>
+            <div class="mt-2 h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="w_approval_bar" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+            </div>
+        </div>
+
+        <!-- OCR Accuracy -->
+        <div class="glass-card" style="border-top: 2px solid rgba(245,158,11,0.4);">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-[10px] font-bold text-amber-400 uppercase">OCR Accuracy</div>
+                <i data-lucide="scan-text" class="w-4 h-4 text-teal-400"></i>
+            </div>
+            <div class="text-3xl font-extrabold text-white" id="w_ocr">—%</div>
+            <div class="mt-2 h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="w_ocr_bar" class="h-full bg-gradient-to-r from-teal-500 to-cyan-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+            </div>
+        </div>
+
+        <!-- AI Score Average -->
+        <div class="glass-card" style="border-top: 2px solid rgba(245,158,11,0.4);">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-[10px] font-bold text-amber-400 uppercase">Avg AI Score</div>
+                <i data-lucide="brain" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <div class="text-3xl font-extrabold text-white" id="w_ai">—%</div>
+            <div class="mt-2 h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="w_ai_bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+            </div>
+        </div>
+
+        <!-- Avg Fraud Risk -->
+        <div class="glass-card" style="border-top: 2px solid rgba(245,158,11,0.4);">
+            <div class="flex items-center justify-between mb-3">
+                <div class="text-[10px] font-bold text-amber-400 uppercase">Avg Fraud Risk</div>
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400"></i>
+            </div>
+            <div class="text-3xl font-extrabold text-white" id="w_fraud">—%</div>
+            <div class="mt-2 h-2 bg-gray-800 rounded-full overflow-hidden">
+                <div id="w_fraud_bar" class="h-full bg-gradient-to-r from-rose-500 to-orange-500 rounded-full transition-all duration-1000" style="width:0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Hospital & Insurance Analytics ──────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+        <!-- Hospital-wise Analytics -->
+        <div class="glass-panel rounded-xl p-5" style="border-top: 2px solid rgba(245,158,11,0.3);">
+            <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="building-2" class="w-4 h-4 text-amber-400"></i>
+                <h3 class="text-sm font-bold text-amber-300">Hospital-wise Analytics</h3>
+            </div>
+            <div id="hospitalStats" class="space-y-2">
+                <p class="text-xs text-gray-500">Loading...</p>
+            </div>
+        </div>
+
+        <!-- Insurance-wise Analytics -->
+        <div class="glass-panel rounded-xl p-5" style="border-top: 2px solid rgba(245,158,11,0.3);">
+            <div class="flex items-center gap-2 mb-4">
+                <i data-lucide="shield" class="w-4 h-4 text-amber-400"></i>
+                <h3 class="text-sm font-bold text-amber-300">Insurance-wise Analytics</h3>
+            </div>
+            <div id="insuranceStats" class="space-y-2">
+                <p class="text-xs text-gray-500">Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Total Claim Value ───────────────────────────── -->
+    <div class="glass-panel rounded-xl p-5 text-center" style="border-top: 2px solid rgba(245,158,11,0.3);">
+        <div class="text-[10px] font-bold text-amber-400 uppercase mb-1">Total Claim Value Processed</div>
+        <div class="text-4xl font-extrabold text-gradient-amber" id="totalClaimValue">₹0</div>
+        <div class="text-xs text-gray-500 mt-1" id="totalDocs">0 documents processed across 0 cases</div>
+    </div>
+
+    <!-- ── Recent Cases Audit Log ──────────────────────── -->
+    <div class="glass-panel rounded-xl overflow-hidden" style="border-top: 2px solid rgba(245,158,11,0.3);">
+        <div class="px-5 py-4 border-b border-gray-800/60 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-amber-300 flex items-center gap-2">
+                <i data-lucide="scroll-text" class="w-4 h-4"></i> Audit Log — All Cases
+            </h3>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="data-table" id="auditTable">
+                <thead>
+                    <tr>
+                        <th>Case ID</th>
+                        <th>Patient</th>
+                        <th>Hospital</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody id="auditBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── System Health ───────────────────────────────── -->
+    <div class="glass-panel rounded-xl p-5" style="border-top: 2px solid rgba(245,158,11,0.3);">
+        <div class="flex items-center gap-2 mb-4">
+            <i data-lucide="server" class="w-4 h-4 text-amber-400"></i>
+            <h3 class="text-sm font-bold text-amber-300">System Health</h3>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="metric-card text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                    <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+                    <span class="text-xs font-bold text-emerald-400">Online</span>
+                </div>
+                <div class="metric-label mt-1">Flask Server</div>
+            </div>
+            <div class="metric-card text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                    <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+                    <span class="text-xs font-bold text-emerald-400">Active</span>
+                </div>
+                <div class="metric-label mt-1">ML Model</div>
+            </div>
+            <div class="metric-card text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                    <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+                    <span class="text-xs font-bold text-emerald-400">Ready</span>
+                </div>
+                <div class="metric-label mt-1">OCR Pipeline</div>
+            </div>
+            <div class="metric-card text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                    <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+                    <span class="text-xs font-bold text-emerald-400">Healthy</span>
+                </div>
+                <div class="metric-label mt-1">Database</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function refreshMetrics() {
+    const res = await fetch('/admin/api/metrics');
+    const m = await res.json();
+
+    // Top metrics
+    document.getElementById('m_total').textContent = m.total;
+    document.getElementById('m_approved').textContent = m.approved;
+    document.getElementById('m_rejected').textContent = m.rejected;
+    document.getElementById('m_pending').textContent = m.pending_tpa;
+    document.getElementById('m_upload').textContent = m.pending_upload;
+    document.getElementById('m_escalated').textContent = m.escalated;
+
+    // Widgets
+    document.getElementById('w_approval_rate').textContent = m.approval_rate + '%';
+    document.getElementById('w_approval_bar').style.width = m.approval_rate + '%';
+
+    document.getElementById('w_ocr').textContent = m.avg_ocr_confidence + '%';
+    document.getElementById('w_ocr_bar').style.width = m.avg_ocr_confidence + '%';
+
+    document.getElementById('w_ai').textContent = m.avg_ai_score + '%';
+    document.getElementById('w_ai_bar').style.width = m.avg_ai_score + '%';
+
+    document.getElementById('w_fraud').textContent = m.avg_fraud_risk + '%';
+    document.getElementById('w_fraud_bar').style.width = Math.min(m.avg_fraud_risk * 3, 100) + '%';
+
+    // Total value
+    document.getElementById('totalClaimValue').textContent = '₹' + m.total_claim_value.toLocaleString();
+    document.getElementById('totalDocs').textContent = `${m.total_docs} documents processed across ${m.total} cases`;
+
+    // Hospital stats
+    const hDiv = document.getElementById('hospitalStats');
+    hDiv.innerHTML = '';
+    for (const [name, stats] of Object.entries(m.hospital_stats || {})) {
+        const rate = stats.total > 0 ? Math.round(stats.approved / stats.total * 100) : 0;
+        hDiv.innerHTML += `
+            <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-900/40 text-xs">
+                <div>
+                    <div class="font-semibold text-white">${name}</div>
+                    <div class="text-[10px] text-gray-500">${stats.total} claims • ${stats.approved} approved • ${stats.rejected} rejected</div>
+                </div>
+                <div class="font-bold ${rate >= 60 ? 'text-emerald-400' : 'text-amber-400'}">${rate}%</div>
+            </div>`;
+    }
+
+    // Insurance stats
+    const iDiv = document.getElementById('insuranceStats');
+    iDiv.innerHTML = '';
+    for (const [name, stats] of Object.entries(m.insurance_stats || {})) {
+        iDiv.innerHTML += `
+            <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-900/40 text-xs">
+                <div>
+                    <div class="font-semibold text-white">${name}</div>
+                    <div class="text-[10px] text-gray-500">${stats.total} claims • ₹${stats.amount.toLocaleString()} approved value</div>
+                </div>
+                <div class="font-bold text-indigo-400">${stats.approved}/${stats.total}</div>
+            </div>`;
+    }
+
+    // Audit log
+    const tbody = document.getElementById('auditBody');
+    tbody.innerHTML = '';
+    const statusBadge = (s) => {
+        const map = {'Approved':'badge-approved','Rejected':'badge-rejected','Submitted to TPA':'badge-submitted','Pending Upload':'badge-pending','OCR Processing':'badge-processing','Escalated':'badge-escalated'};
+        return `<span class="badge ${map[s]||'badge-pending'}">${s}</span>`;
+    };
+    (m.cases || []).forEach(c => {
+        tbody.innerHTML += `
+            <tr>
+                <td class="font-mono text-xs text-amber-400">${c.id}</td>
+                <td class="text-sm font-semibold text-white">${c.patient}</td>
+                <td class="text-xs text-gray-400">${c.hospital}</td>
+                <td class="font-mono text-xs">₹${c.amount.toLocaleString()}</td>
+                <td>${statusBadge(c.status)}</td>
+                <td class="text-xs text-gray-500">${c.created}</td>
+            </tr>`;
+    });
+}
+
+function exportReport() {
+    alert('Report export feature — would generate PDF/CSV in production. Data is available via /admin/api/metrics endpoint.');
+}
+
+// Load on page ready
+refreshMetrics();
+// Auto-refresh every 30s
+setInterval(refreshMetrics, 30000);
+</script>
+
+<script>lucide.createIcons();</script>
+{% endblock %}

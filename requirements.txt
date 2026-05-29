@@ -1,0 +1,8 @@
+flask
+werkzeug
+pytesseract
+pdfplumber
+PyPDF2
+Pillow
+requests
+python-dotenv

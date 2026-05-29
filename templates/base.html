@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEDCOPILOT — AI Cashless Pre-Authorisation</title>
+    <meta name="description" content="AI-powered cashless pre-authorisation copilot for Indian hospitals">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="min-h-screen bg-gray-950 text-gray-100 flex flex-col antialiased">
+
+    {% if session.get('user') %}
+    <!-- ── Top Navbar ──────────────────────────────────── -->
+    <header class="glass-panel border-b border-gray-800/80 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+
+            <!-- Logo -->
+            <a href="{{ url_for('dashboard') }}" class="flex items-center gap-2.5 hover:opacity-90 transition group">
+                <div class="p-2 bg-teal-600/10 rounded-xl border border-teal-500/20 text-teal-400 group-hover:border-teal-400/40 transition">
+                    <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-sm tracking-wider text-white">MEDCOPILOT</span>
+                    <span class="text-[9px] uppercase font-bold text-gray-500 block leading-none">Pre-Auth AI</span>
+                </div>
+            </a>
+
+            <!-- Nav Links -->
+            <nav class="hidden md:flex items-center gap-1">
+                {% if session.user.role == 'desk_staff' %}
+                <a href="{{ url_for('staff_dashboard') }}" class="px-3 py-1.5 text-xs font-semibold rounded-lg hover:bg-gray-800/60 text-gray-300 hover:text-white transition">
+                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 inline mr-1"></i>Staff
+                </a>
+                {% elif session.user.role == 'tpa_auditor' %}
+                <a href="{{ url_for('tpa_dashboard') }}" class="px-3 py-1.5 text-xs font-semibold rounded-lg hover:bg-gray-800/60 text-gray-300 hover:text-white transition">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 inline mr-1"></i>TPA Review
+                </a>
+                {% elif session.user.role == 'admin' %}
+                <a href="{{ url_for('admin_dashboard') }}" class="px-3 py-1.5 text-xs font-semibold rounded-lg hover:bg-gray-800/60 text-gray-300 hover:text-white transition">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 inline mr-1"></i>Analytics
+                </a>
+                {% endif %}
+            </nav>
+
+            <!-- User Info -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-900/60 border border-gray-800">
+                    <div class="p-1 bg-teal-500/10 text-teal-400 rounded-md">
+                        <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="text-left leading-none">
+                        <div class="text-xs font-bold text-gray-200">{{ session.user.name }}</div>
+                        <div class="text-[9px] text-teal-500 font-semibold mt-0.5 capitalize">
+                            {{ session.user.role.replace('_', ' ') }}
+                        </div>
+                    </div>
+                </div>
+                <a href="{{ url_for('logout') }}" class="p-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-400 hover:text-rose-400 hover:border-rose-500/20 transition" title="Logout">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </a>
+            </div>
+        </div>
+    </header>
+    {% endif %}
+
+    <!-- ── Main Content ────────────────────────────────── -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="mb-6 space-y-2">
+            {% for category, msg in messages %}
+            <div class="glass-card px-4 py-3 text-sm border-l-4 {{ 'border-rose-500 text-rose-300' if category == 'error' else 'border-teal-500 text-teal-300' }}">
+                {{ msg }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    {% if session.get('user') %}
+    <footer class="py-3 border-t border-gray-900 bg-gray-950/40 text-center text-[10px] text-gray-600 mt-auto">
+        <div class="flex justify-center items-center gap-1">
+            <i data-lucide="activity" class="w-3 h-3 text-teal-500/80 animate-pulse-soft"></i>
+            <span>MedCopilot AI Engine v2.0 • ML Model Active • Connection Secure</span>
+        </div>
+    </footer>
+    {% endif %}
+
+    <script>lucide.createIcons();</script>
+</body>
+</html>
